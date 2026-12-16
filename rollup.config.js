@@ -1,8 +1,11 @@
 import commonjs from '@rollup/plugin-commonjs'
 import resolve from '@rollup/plugin-node-resolve'
 import terser from '@rollup/plugin-terser'
-import typescript from '@rollup/plugin-typescript'
 import dts from 'rollup-plugin-dts'
+import esbuildPlugin from 'rollup-plugin-esbuild'
+
+const esbuild = esbuildPlugin.default ?? esbuildPlugin
+
 import peerDepsExternal from 'rollup-plugin-peer-deps-external'
 
 import pkg from './package.json'
@@ -26,11 +29,9 @@ export default [
             peerDepsExternal(),
             resolve(),
             commonjs(),
-            typescript({
+            esbuild({
                 tsconfig: './tsconfig.build.json',
-                outDir: 'dist',
-                declaration: false,
-                declarationMap: false
+                target: 'es2020'
             }),
             terser()
         ],
