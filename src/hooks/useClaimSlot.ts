@@ -69,7 +69,8 @@ export function useClaimSlot(): UseClaimSlotReturn {
                     fingerprint,
                     start: state.claimedSlot.start,
                     end: state.claimedSlot.end,
-                    eventRuleId: state.claimedSlot.eventRuleId
+                    eventRuleId: state.claimedSlot.eventRuleId,
+                    eventCategoryId: state.claimedSlot.eventCategoryId
                 })
             })
         } catch {
@@ -107,7 +108,8 @@ export function useClaimSlot(): UseClaimSlotReturn {
                         fingerprint,
                         start: slot.start,
                         end: slot.end,
-                        eventRuleId: slot.eventRuleId
+                        eventRuleId: slot.eventRuleId,
+                        eventCategoryId: slot.eventCategoryId
                     })
                 })
 

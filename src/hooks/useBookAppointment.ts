@@ -1,5 +1,6 @@
 import { useCallback, useState } from 'react'
 import type { AppointmentLocation, ClientInfo, TimeSlot } from '../api-types'
+import { CAPTCHA_REQUIRED, solveCaptcha } from '../captcha'
 import { useTebutoContext } from './TebutoProvider'
 
 type BookingRequestState = {
@@ -21,11 +22,20 @@ type UseBookAppointmentReturn = BookingRequestState & {
     reset: () => void
 }
 
+async function readErrorType(response: Response): Promise<string | undefined> {
+    try {
+        return ((await response.json()) as { type?: string }).type
+    } catch {
+        return undefined
+    }
+}
+
 /**
  * useBookAppointment - Submit a public booking request
  *
  * Submits a booking request with client information. For public bookings,
  * the client will receive a confirmation email to verify the appointment.
+ * When the API asks for a captcha, the hook solves it and submits the booking again.
  *
  * @example
  * ```tsx
@@ -59,18 +69,26 @@ export function useBookAppointment(): UseBookAppointmentReturn {
             setState({ isLoading: true, error: null, isSuccess: false })
 
             try {
-                const response = await fetch(buildUrl(`/events/${therapistUUID}/book`), {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
-                        fingerprint,
-                        start: slot.start,
-                        end: slot.end,
-                        eventRuleId: slot.eventRuleId,
-                        locationSelection: locationSelection ?? slot.location,
-                        ...client
+                const submit = (captcha?: string) =>
+                    fetch(buildUrl(`/events/${therapistUUID}/book`), {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            fingerprint,
+                            start: slot.start,
+                            end: slot.end,
+                            eventRuleId: slot.eventRuleId,
+                            eventCategoryId: slot.eventCategoryId,
+                            locationSelection: locationSelection ?? slot.location,
+                            ...client,
+                            captcha
+                        })
                     })
-                })
+
+                let response = await submit()
+                if (!response.ok && (await readErrorType(response)) === CAPTCHA_REQUIRED) {
+                    response = await submit(await solveCaptcha(buildUrl('/captcha/challenge')))
+                }
 
                 if (!response.ok) {
                     throw new Error(`Booking failed: ${response.statusText}`)

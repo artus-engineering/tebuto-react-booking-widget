@@ -1,3 +1,5 @@
+import { createHash, webcrypto } from 'node:crypto'
+import { TextEncoder } from 'node:util'
 import { act, renderHook } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import type { ClientInfo, TimeSlot } from '../api-types'
@@ -112,6 +114,7 @@ describe('useBookAppointment', () => {
             start: mockSlot.start,
             end: mockSlot.end,
             eventRuleId: mockSlot.eventRuleId,
+            eventCategoryId: mockSlot.eventCategoryId,
             locationSelection: mockSlot.location,
             ...mockClientInfo
         })
@@ -272,5 +275,74 @@ describe('useBookAppointment', () => {
         expect(callBody.firstName).toBe('Max')
         expect(callBody.phone).toBeUndefined()
         expect(callBody.notes).toBeUndefined()
+    })
+
+    describe('captcha', () => {
+        const salt = '5f2c?expires=1900000000&'
+        const challenge = {
+            algorithm: 'SHA-512',
+            challenge: createHash('sha512').update(`${salt}742`).digest('hex'),
+            maxnumber: 1000,
+            salt,
+            signature: 'signed'
+        }
+        const captchaRequired = { ok: false, status: 400, statusText: 'Bad Request', json: async () => ({ type: 'CaptchaRequired' }) }
+        const booked = { ok: true, json: async () => ({}) }
+        const book = async () => {
+            const { result } = renderHook(() => useBookAppointment(), { wrapper: createWrapper() })
+            let success: boolean | undefined
+            await act(async () => {
+                success = await result.current.book({ slot: mockSlot, client: { ...mockClientInfo, termsAndConditionsConfirmed: true } })
+            })
+            return { success, error: result.current.error }
+        }
+        const bodies = () => (globalThis.fetch as jest.Mock).mock.calls.filter(([url]) => url.endsWith('/book')).map(([, options]) => JSON.parse(options.body))
+
+        beforeEach(() => {
+            Object.defineProperty(globalThis.crypto, 'subtle', { configurable: true, value: webcrypto.subtle })
+            globalThis.TextEncoder ??= TextEncoder as typeof globalThis.TextEncoder
+        })
+
+        it('should not load a challenge when the API does not ask for one', async () => {
+            ;(globalThis.fetch as jest.Mock).mockResolvedValue(booked)
+
+            expect((await book()).success).toBe(true)
+            expect(globalThis.fetch).toHaveBeenCalledTimes(1)
+            expect(bodies()[0]).toMatchObject({ termsAndConditionsConfirmed: true })
+            expect(bodies()[0].captcha).toBeUndefined()
+        })
+
+        it('should solve the challenge and submit the same booking again', async () => {
+            ;(globalThis.fetch as jest.Mock)
+                .mockResolvedValueOnce(captchaRequired)
+                .mockResolvedValueOnce({ ok: true, json: async () => challenge })
+                .mockResolvedValueOnce(booked)
+
+            expect((await book()).success).toBe(true)
+            expect((globalThis.fetch as jest.Mock).mock.calls[1][0]).toBe('https://api.tebuto.de/captcha/challenge')
+            const [first, second] = bodies()
+            const { captcha, ...rest } = second
+            expect(rest).toEqual(first)
+            expect(JSON.parse(atob(captcha))).toEqual({ algorithm: 'SHA-512', challenge: challenge.challenge, number: 742, salt, signature: 'signed' })
+        })
+
+        it('should submit only once more and report the error', async () => {
+            ;(globalThis.fetch as jest.Mock)
+                .mockResolvedValueOnce(captchaRequired)
+                .mockResolvedValueOnce({ ok: true, json: async () => challenge })
+                .mockResolvedValue(captchaRequired)
+
+            const { success, error } = await book()
+            expect(success).toBe(false)
+            expect(error?.message).toBe('Booking failed: Bad Request')
+            expect(bodies()).toHaveLength(2)
+        })
+
+        it('should report when the challenge cannot be loaded or solved', async () => {
+            ;(globalThis.fetch as jest.Mock).mockResolvedValueOnce(captchaRequired).mockResolvedValueOnce({ ok: false, statusText: 'Service Unavailable' })
+            expect((await book()).error?.message).toBe('Failed to load captcha: Service Unavailable')
+            ;(globalThis.fetch as jest.Mock).mockResolvedValueOnce(captchaRequired).mockResolvedValueOnce({ ok: true, json: async () => ({ ...challenge, maxnumber: 700 }) })
+            expect((await book()).error?.message).toBe('Captcha could not be solved')
+        })
     })
 })

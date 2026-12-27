@@ -113,7 +113,8 @@ describe('useClaimSlot', () => {
         expect(callBody).toMatchObject({
             start: mockSlot.start,
             end: mockSlot.end,
-            eventRuleId: mockSlot.eventRuleId
+            eventRuleId: mockSlot.eventRuleId,
+            eventCategoryId: mockSlot.eventCategoryId
         })
         expect(callBody.fingerprint).toBeDefined()
     })

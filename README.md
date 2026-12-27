@@ -323,11 +323,16 @@ const result = await book({
         lastName: 'Mustermann',
         email: 'max@example.com',
         phone: '+49123456789', // optional
-        notes: 'First appointment' // optional
+        notes: 'First appointment', // optional
+        termsAndConditionsConfirmed: true // the client accepted your terms in the form
     },
     locationSelection: 'onsite' // 'virtual' | 'onsite' | 'not-fixed'
 })
 ```
+
+**Terms:** ask for the consent in your form and pass `termsAndConditionsConfirmed: true`. From 10 January 2027 the API rejects bookings without it.
+
+**Captcha:** when many bookings come from the same address, the API asks for a captcha. The hook solves it in the background and submits the booking again, so your form needs nothing extra. Solving needs a secure context (`https://` or `localhost`).
 
 ### Custom Booking Example
 

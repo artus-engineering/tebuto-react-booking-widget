@@ -630,6 +630,7 @@ function BookingForm({ slot, showLocationSelector, selectedLocation, onLocationC
         phone: '',
         notes: ''
     })
+    const [termsAccepted, setTermsAccepted] = useState(false)
 
     const handleSubmit = (e: FormEvent) => {
         e.preventDefault()
@@ -638,7 +639,8 @@ function BookingForm({ slot, showLocationSelector, selectedLocation, onLocationC
             lastName: formData.lastName,
             email: formData.email,
             phone: formData.phone || undefined,
-            notes: formData.notes || undefined
+            notes: formData.notes || undefined,
+            termsAndConditionsConfirmed: termsAccepted || undefined
         })
     }
 
@@ -943,6 +945,32 @@ function BookingForm({ slot, showLocationSelector, selectedLocation, onLocationC
                             placeholder="Gibt es etwas, das wir vorab wissen sollten?"
                         />
                     </div>
+
+                    {/* Consent */}
+                    <label
+                        htmlFor="booking-terms"
+                        style={{ display: 'flex', alignItems: 'flex-start', gap: 10, fontSize: 14, lineHeight: 1.5, color: 'var(--booking-text-secondary)' }}
+                    >
+                        <input
+                            id="booking-terms"
+                            type="checkbox"
+                            required
+                            checked={termsAccepted}
+                            onChange={e => setTermsAccepted(e.target.checked)}
+                            style={{ marginTop: 3, accentColor: 'var(--booking-accent)' }}
+                        />
+                        <span>
+                            Die Terminbuchung wird über Tebuto angeboten. Ich akzeptiere die{' '}
+                            <a href="https://tebuto.de/agb" target="_blank" rel="noreferrer" style={{ color: 'inherit' }}>
+                                AGB von Tebuto
+                            </a>{' '}
+                            und die{' '}
+                            <a href="https://tebuto.de/datenschutzerklaerung" target="_blank" rel="noreferrer" style={{ color: 'inherit' }}>
+                                Datenschutzerklärung von Tebuto
+                            </a>{' '}
+                            und willige in die Datenverarbeitung ein.
+                        </span>
+                    </label>
 
                     {/* Submit button */}
                     <button
