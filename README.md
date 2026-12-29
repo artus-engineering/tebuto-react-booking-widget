@@ -215,12 +215,11 @@ function BookingUI() {
         selectedLocation,
         setLocation,
         submitBooking,
-        booking,
         reset,
         isLoading,
         error
     } = useBookingFlow({
-        onBookingComplete: booking => console.log('Booked!', booking),
+        onBookingComplete: () => console.log('Booked!'),
         onError: error => console.error('Error:', error)
     })
 
@@ -238,7 +237,7 @@ function BookingUI() {
             return <BookingForm onSubmit={submitBooking} isLoading={isLoading} />
 
         case 'confirmation':
-            return <Confirmation booking={booking.booking} onDownloadCalendar={booking.downloadCalendar} onReset={reset} />
+            return <Confirmation slot={selectedSlot} onReset={reset} />
 
         case 'error':
             return <ErrorDisplay error={error} onRetry={reset} />
@@ -273,7 +272,7 @@ Fetch and manage available time slots:
 
 ```tsx
 const {
-    slots, // All available slots
+    data, // All available slots
     slotsByDate, // Slots grouped by date
     availableDates, // Array of dates with availability
     getSlotsForDate, // Get slots for a specific date
@@ -291,14 +290,15 @@ Claim (reserve) a time slot before booking:
 const {
     claim, // Claim a slot
     unclaim, // Release claimed slot
-    claimData, // Claim response data
+    claimedSlot, // The claimed slot
+    claimResponse, // Claim response for that slot
     isLoading,
     error
 } = useClaimSlot()
 
 // Claim a slot
 const response = await claim(selectedSlot)
-// response: { isAvailable, requirePhoneNumber, requireAddress }
+// response: { isAvailable, requirePhoneNumber, requireAddress, requireBirthdate }
 ```
 
 #### useBookAppointment
@@ -308,26 +308,35 @@ Complete the booking:
 ```tsx
 const {
     book, // Submit booking
-    booking, // Booking response
-    downloadCalendar, // Download ICS file
+    isSuccess, // The booking was submitted
     reset, // Reset state
     isLoading,
     error
 } = useBookAppointment()
 
-// Book appointment
-const result = await book({
+// Book appointment, returns true on success
+const success = await book({
     slot: selectedSlot,
     client: {
         firstName: 'Max',
         lastName: 'Mustermann',
         email: 'max@example.com',
-        phone: '+49123456789', // optional
-        notes: 'First appointment' // optional
+        phone: '+49123456789', // required if the claim response says requirePhoneNumber
+        address: { streetAndNumber: 'Musterstraße 1', zip: '10115', city: 'Berlin' }, // requireAddress
+        birthdate: '1990-05-17', // requireBirthdate
+        termsAndConditionsConfirmed: true // the client accepted the terms in the form
     },
     locationSelection: 'onsite' // 'virtual' | 'onsite' | 'not-fixed'
 })
 ```
+
+**Required details:** the claim response tells which details the practice requires. Without them the API rejects the booking.
+
+**Terms:** ask in your form for the consent to the [terms](https://tebuto.de/agb) and the [privacy policy](https://tebuto.de/datenschutzerklaerung) of Tebuto and pass `termsAndConditionsConfirmed: true`. Link the practice's own documents as well when `useTherapist().data.settings` contains `termsAndConditionsUrl` or `dataPrivacyAgreementUrl`. From 10 January 2027 the API rejects bookings without the consent.
+
+**After the booking:** clients do not confirm it themselves. Depending on its settings, the practice accepts the booking automatically or by hand.
+
+**Captcha:** when many bookings come from the same address, the API asks for a captcha. The hook solves it in the background and submits the booking again, so your form needs nothing extra. Solving needs a secure context (`https://` or `localhost`).
 
 ### Custom Booking Example
 

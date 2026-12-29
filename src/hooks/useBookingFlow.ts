@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { AppointmentLocation, ClientInfo, EnrichedTimeSlot, TimeSlot } from '../api-types'
 import { useAvailableSlots } from './useAvailableSlots'
 import { useBookAppointment } from './useBookAppointment'
@@ -80,9 +80,9 @@ type UseBookingFlowReturn = {
  *     selectedDate,
  *     selectDate,
  *     selectedDateSlots,
+ *     selectedSlot,
  *     selectSlot,
  *     submitBooking,
- *     booking,
  *     reset
  *   } = useBookingFlow()
  *
@@ -114,7 +114,7 @@ type UseBookingFlowReturn = {
  *     case 'confirmation':
  *       return (
  *         <Confirmation
- *           booking={booking.booking}
+ *           slot={selectedSlot}
  *           onReset={reset}
  *         />
  *       )
@@ -134,6 +134,18 @@ export function useBookingFlow(options: UseBookingFlowOptions = {}): UseBookingF
     const slots = useAvailableSlots({ categories: options.categories })
     const claim = useClaimSlot()
     const booking = useBookAppointment()
+
+    // A failed claim or booking sets its error for the next render, so the callbacks below cannot read it yet.
+    const onErrorRef = useRef(onError)
+    useEffect(() => {
+        onErrorRef.current = onError
+    })
+    useEffect(() => {
+        if (claim.error) onErrorRef.current?.(claim.error)
+    }, [claim.error])
+    useEffect(() => {
+        if (booking.error) onErrorRef.current?.(booking.error)
+    }, [booking.error])
 
     // Auto-advance from loading when data is ready
     useMemo(() => {
@@ -175,12 +187,7 @@ export function useBookingFlow(options: UseBookingFlowOptions = {}): UseBookingF
 
             const response = await claim.claim(slot)
 
-            if (!response) {
-                if (claim.error) {
-                    onError?.(claim.error)
-                }
-                return false
-            }
+            if (!response) return false
 
             setSelectedSlot(slot)
 
@@ -192,7 +199,7 @@ export function useBookingFlow(options: UseBookingFlowOptions = {}): UseBookingF
             setStep('booking-form')
             return true
         },
-        [claim, onError]
+        [claim]
     )
 
     const submitBooking = useCallback(
@@ -205,18 +212,13 @@ export function useBookingFlow(options: UseBookingFlowOptions = {}): UseBookingF
                 locationSelection: selectedLocation ?? selectedSlot.location
             })
 
-            if (!result) {
-                if (booking.error) {
-                    onError?.(booking.error)
-                }
-                return false
-            }
+            if (!result) return false
 
             onBookingComplete?.()
             setStep('confirmation')
             return true
         },
-        [selectedSlot, selectedLocation, booking, onBookingComplete, onError]
+        [selectedSlot, selectedLocation, booking, onBookingComplete]
     )
 
     const reset = useCallback(() => {

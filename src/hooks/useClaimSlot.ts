@@ -20,6 +20,11 @@ type UseClaimSlotReturn = ClaimState & {
     clearError: () => void
 }
 
+/** One rule can offer several categories at the same time, so the category belongs to the identity of a slot. */
+function getSlotKey(slot: TimeSlot): string {
+    return `${slot.start}-${slot.eventRuleId}-${slot.eventCategoryId}`
+}
+
 /**
  * useClaimSlot - Temporarily claim a time slot
  *
@@ -69,7 +74,8 @@ export function useClaimSlot(): UseClaimSlotReturn {
                     fingerprint,
                     start: state.claimedSlot.start,
                     end: state.claimedSlot.end,
-                    eventRuleId: state.claimedSlot.eventRuleId
+                    eventRuleId: state.claimedSlot.eventRuleId,
+                    eventCategoryId: state.claimedSlot.eventCategoryId
                 })
             })
         } catch {
@@ -83,7 +89,7 @@ export function useClaimSlot(): UseClaimSlotReturn {
     const claim = useCallback(
         async (slot: TimeSlot): Promise<ClaimResponse | null> => {
             // If already claiming the same slot, return existing response
-            const newKey = `${slot.start}-${slot.eventRuleId}`
+            const newKey = getSlotKey(slot)
             if (claimKeyRef.current === newKey && state.claimResponse) {
                 return state.claimResponse
             }
@@ -107,7 +113,8 @@ export function useClaimSlot(): UseClaimSlotReturn {
                         fingerprint,
                         start: slot.start,
                         end: slot.end,
-                        eventRuleId: slot.eventRuleId
+                        eventRuleId: slot.eventRuleId,
+                        eventCategoryId: slot.eventCategoryId
                     })
                 })
 
@@ -147,7 +154,7 @@ export function useClaimSlot(): UseClaimSlotReturn {
     const isClaimed = useCallback(
         (slot: TimeSlot): boolean => {
             if (!state.claimedSlot) return false
-            return state.claimedSlot.start === slot.start && state.claimedSlot.eventRuleId === slot.eventRuleId
+            return getSlotKey(state.claimedSlot) === getSlotKey(slot)
         },
         [state.claimedSlot]
     )

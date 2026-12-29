@@ -586,4 +586,35 @@ describe('useBookingFlow', () => {
         expect(result.current.claim.claim).toBeInstanceOf(Function)
         expect(result.current.booking.book).toBeInstanceOf(Function)
     })
+
+    it('should call onError once for every failed claim and booking', async () => {
+        const slots = createMockSlots()
+        const failing = new Set(['claim'])
+        ;(globalThis.fetch as jest.Mock).mockImplementation(async (url: string) => {
+            const action = url.split('/').pop() as string
+            if (failing.has(action)) return { ok: false, status: 400, statusText: '', json: async () => ({ type: `${action}Failed` }) }
+            return { ok: true, json: async () => (action === 'claim' ? { isAvailable: true } : url.includes('/therapists/') ? mockTherapist : { events: slots }) }
+        })
+        const onError = jest.fn()
+        const { result } = renderHook(() => useBookingFlow({ onError }), { wrapper: createWrapper() })
+        await waitFor(() => expect(result.current.step).toBe('date-selection'))
+
+        await act(async () => {
+            expect(await result.current.selectSlot(slots[0])).toBe(false)
+        })
+        expect(onError).toHaveBeenCalledTimes(1)
+
+        failing.clear()
+        failing.add('book')
+        await act(async () => {
+            await result.current.selectSlot(slots[0])
+        })
+        for (const calls of [2, 3]) {
+            await act(async () => {
+                expect(await result.current.submitBooking({ firstName: 'Max', lastName: 'Mustermann', email: 'max@example.com' })).toBe(false)
+            })
+            expect(onError).toHaveBeenCalledTimes(calls)
+            expect(onError.mock.lastCall[0].message).toBe('Booking failed: bookFailed')
+        }
+    })
 })
