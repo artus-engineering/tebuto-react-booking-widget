@@ -23,6 +23,11 @@ export type Therapist = {
     lastName: string
     address: Address
     showWatermark: boolean
+    /** The practice's own documents. Link them next to the consent when they are set. */
+    settings?: {
+        termsAndConditionsUrl: string | null
+        dataPrivacyAgreementUrl: string | null
+    }
 }
 
 /** Therapist reference in events */
@@ -79,7 +84,9 @@ export type ClientInfo = {
         city: string
         zip: string
     }
+    /** ISO date, for example `1990-05-17` */
     birthdate?: string
+    /** @deprecated The API does not store it, the practice never sees the text. */
     notes?: string
     /**
      * The client has accepted the terms and the data processing. Ask for it in the form and pass `true`.

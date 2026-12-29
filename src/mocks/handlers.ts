@@ -101,7 +101,9 @@ export const handlers = [
         return HttpResponse.json({
             isAvailable: true,
             requirePhoneNumber: false,
-            requireAddress: false
+            requireAddress: false,
+            requireBirthdate: false,
+            captchaRequired: false
         })
     }),
 

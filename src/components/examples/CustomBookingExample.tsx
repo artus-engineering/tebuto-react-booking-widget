@@ -1,5 +1,5 @@
 import { FormEvent, useMemo, useState } from 'react'
-import type { AppointmentLocation, ClientInfo, EnrichedTimeSlot } from '../../api-types'
+import type { AppointmentLocation, ClaimResponse, ClientInfo, EnrichedTimeSlot, Therapist } from '../../api-types'
 import { TebutoProvider, useBookingFlow } from '../../hooks'
 
 /** CSS Variables for theming */
@@ -525,12 +525,13 @@ function TimeSlotPicker({ slots, selectedSlot, onSelectSlot, selectedDate, onBac
                             }}
                         >
                             {categorySlots.map(slot => {
-                                const isSelected = selectedSlot?.start === slot.start && selectedSlot?.eventRuleId === slot.eventRuleId
+                                const isSelected =
+                                    selectedSlot?.start === slot.start && selectedSlot?.eventRuleId === slot.eventRuleId && selectedSlot?.eventCategoryId === slot.eventCategoryId
 
                                 return (
                                     <button
                                         type="button"
-                                        key={`${slot.start}-${slot.eventRuleId}`}
+                                        key={`${slot.start}-${slot.eventRuleId}-${slot.eventCategoryId}`}
                                         onClick={() => onSelectSlot(slot)}
                                         style={{
                                             padding: '14px 16px',
@@ -611,8 +612,43 @@ function TimeSlotPicker({ slots, selectedSlot, onSelectSlot, selectedDate, onBac
 // BOOKING FORM
 // ============================================
 
+type ConsentTextProps = {
+    therapist: Therapist | null
+}
+
+/** Same wording and links as the hosted booking widget. */
+function ConsentText({ therapist }: Readonly<ConsentTextProps>) {
+    const termsUrl = therapist?.settings?.termsAndConditionsUrl
+    const privacyUrl = therapist?.settings?.dataPrivacyAgreementUrl
+
+    const link = (href: string, label: string) => (
+        <a href={href} target="_blank" rel="noreferrer" style={{ color: 'inherit' }}>
+            {label}
+        </a>
+    )
+
+    return (
+        <span>
+            Die Terminbuchung wird über Tebuto angeboten. Ich akzeptiere die {link('https://tebuto.de/agb', 'AGB von Tebuto')}
+            {!privacyUrl && <> und die {link('https://tebuto.de/datenschutzerklaerung', 'Datenschutzerklärung von Tebuto')}</>}
+            {(termsUrl || privacyUrl) && (
+                <>
+                    {' '}
+                    sowie die {termsUrl && link(termsUrl, 'AGB')}
+                    {termsUrl && privacyUrl && ' und die '}
+                    {privacyUrl && link(privacyUrl, 'Datenschutzerklärung')} von {therapist?.name}
+                </>
+            )}{' '}
+            und willige in die Datenverarbeitung ein.
+        </span>
+    )
+}
+
 type BookingFormProps = {
     slot: EnrichedTimeSlot
+    therapist: Therapist | null
+    /** Tells which contact details the practice requires */
+    claimResponse: ClaimResponse | null
     showLocationSelector: boolean
     selectedLocation: AppointmentLocation | null
     onLocationChange: (location: AppointmentLocation) => void
@@ -622,13 +658,16 @@ type BookingFormProps = {
     error: Error | null
 }
 
-function BookingForm({ slot, showLocationSelector, selectedLocation, onLocationChange, onSubmit, onBack, isLoading, error }: Readonly<BookingFormProps>) {
+function BookingForm({ slot, therapist, claimResponse, showLocationSelector, selectedLocation, onLocationChange, onSubmit, onBack, isLoading, error }: Readonly<BookingFormProps>) {
     const [formData, setFormData] = useState({
         firstName: '',
         lastName: '',
         email: '',
         phone: '',
-        notes: ''
+        birthdate: '',
+        streetAndNumber: '',
+        zip: '',
+        city: ''
     })
     const [termsAccepted, setTermsAccepted] = useState(false)
 
@@ -639,7 +678,8 @@ function BookingForm({ slot, showLocationSelector, selectedLocation, onLocationC
             lastName: formData.lastName,
             email: formData.email,
             phone: formData.phone || undefined,
-            notes: formData.notes || undefined,
+            birthdate: formData.birthdate || undefined,
+            address: claimResponse?.requireAddress ? { streetAndNumber: formData.streetAndNumber, zip: formData.zip, city: formData.city } : undefined,
             termsAndConditionsConfirmed: termsAccepted || undefined
         })
     }
@@ -919,12 +959,13 @@ function BookingForm({ slot, showLocationSelector, selectedLocation, onLocationC
 
                     {/* Phone */}
                     <div>
-                        <label htmlFor="booking-phone" style={{ ...labelStyle, color: 'var(--booking-text-muted)' }}>
-                            Telefonnummer <span style={{ fontWeight: 400, textTransform: 'none' }}>(optional)</span>
+                        <label htmlFor="booking-phone" style={claimResponse?.requirePhoneNumber ? labelStyle : { ...labelStyle, color: 'var(--booking-text-muted)' }}>
+                            Telefonnummer {!claimResponse?.requirePhoneNumber && <span style={{ fontWeight: 400, textTransform: 'none' }}>(optional)</span>}
                         </label>
                         <input
                             id="booking-phone"
                             type="tel"
+                            required={claimResponse?.requirePhoneNumber}
                             value={formData.phone}
                             onChange={e => setFormData(d => ({ ...d, phone: e.target.value }))}
                             style={inputStyle}
@@ -932,19 +973,77 @@ function BookingForm({ slot, showLocationSelector, selectedLocation, onLocationC
                         />
                     </div>
 
-                    {/* Notes */}
-                    <div>
-                        <label htmlFor="booking-notes" style={{ ...labelStyle, color: 'var(--booking-text-muted)' }}>
-                            Nachricht <span style={{ fontWeight: 400, textTransform: 'none' }}>(optional)</span>
-                        </label>
-                        <textarea
-                            id="booking-notes"
-                            value={formData.notes}
-                            onChange={e => setFormData(d => ({ ...d, notes: e.target.value }))}
-                            style={{ ...inputStyle, minHeight: 100, resize: 'vertical' }}
-                            placeholder="Gibt es etwas, das wir vorab wissen sollten?"
-                        />
-                    </div>
+                    {/* Birthdate */}
+                    {claimResponse?.requireBirthdate && (
+                        <div>
+                            <label htmlFor="booking-birthdate" style={labelStyle}>
+                                Geburtsdatum
+                            </label>
+                            <input
+                                id="booking-birthdate"
+                                type="date"
+                                required
+                                autoComplete="bday"
+                                max={new Date().toISOString().slice(0, 10)}
+                                value={formData.birthdate}
+                                onChange={e => setFormData(d => ({ ...d, birthdate: e.target.value }))}
+                                style={{ ...inputStyle, colorScheme: 'dark' }}
+                            />
+                        </div>
+                    )}
+
+                    {/* Address */}
+                    {claimResponse?.requireAddress && (
+                        <>
+                            <div>
+                                <label htmlFor="booking-street" style={labelStyle}>
+                                    Straße und Hausnummer
+                                </label>
+                                <input
+                                    id="booking-street"
+                                    type="text"
+                                    required
+                                    autoComplete="street-address"
+                                    value={formData.streetAndNumber}
+                                    onChange={e => setFormData(d => ({ ...d, streetAndNumber: e.target.value }))}
+                                    style={inputStyle}
+                                    placeholder="Musterstraße 1"
+                                />
+                            </div>
+                            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '20px 16px' }}>
+                                <div style={{ flex: '1 1 110px' }}>
+                                    <label htmlFor="booking-zip" style={labelStyle}>
+                                        PLZ
+                                    </label>
+                                    <input
+                                        id="booking-zip"
+                                        type="text"
+                                        required
+                                        autoComplete="postal-code"
+                                        value={formData.zip}
+                                        onChange={e => setFormData(d => ({ ...d, zip: e.target.value }))}
+                                        style={inputStyle}
+                                        placeholder="10115"
+                                    />
+                                </div>
+                                <div style={{ flex: '2 1 160px' }}>
+                                    <label htmlFor="booking-city" style={labelStyle}>
+                                        Ort
+                                    </label>
+                                    <input
+                                        id="booking-city"
+                                        type="text"
+                                        required
+                                        autoComplete="address-level2"
+                                        value={formData.city}
+                                        onChange={e => setFormData(d => ({ ...d, city: e.target.value }))}
+                                        style={inputStyle}
+                                        placeholder="Berlin"
+                                    />
+                                </div>
+                            </div>
+                        </>
+                    )}
 
                     {/* Consent */}
                     <label
@@ -959,17 +1058,7 @@ function BookingForm({ slot, showLocationSelector, selectedLocation, onLocationC
                             onChange={e => setTermsAccepted(e.target.checked)}
                             style={{ marginTop: 3, accentColor: 'var(--booking-accent)' }}
                         />
-                        <span>
-                            Die Terminbuchung wird über Tebuto angeboten. Ich akzeptiere die{' '}
-                            <a href="https://tebuto.de/agb" target="_blank" rel="noreferrer" style={{ color: 'inherit' }}>
-                                AGB von Tebuto
-                            </a>{' '}
-                            und die{' '}
-                            <a href="https://tebuto.de/datenschutzerklaerung" target="_blank" rel="noreferrer" style={{ color: 'inherit' }}>
-                                Datenschutzerklärung von Tebuto
-                            </a>{' '}
-                            und willige in die Datenverarbeitung ein.
-                        </span>
+                        <ConsentText therapist={therapist} />
                     </label>
 
                     {/* Submit button */}
@@ -1114,6 +1203,7 @@ function BookingInterface() {
         selectSlot,
         selectedLocation,
         setLocation,
+        claim,
         submitBooking,
         reset,
         isLoading,
@@ -1289,6 +1379,8 @@ function BookingInterface() {
                         {step === 'booking-form' && enrichedSelectedSlot && (
                             <BookingForm
                                 slot={enrichedSelectedSlot}
+                                therapist={therapist.data}
+                                claimResponse={claim.claimResponse}
                                 showLocationSelector={enrichedSelectedSlot.location === 'not-fixed'}
                                 selectedLocation={selectedLocation}
                                 onLocationChange={setLocation}

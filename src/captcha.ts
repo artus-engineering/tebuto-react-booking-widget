@@ -34,7 +34,7 @@ async function findNumber({ algorithm, challenge, maxnumber = DEFAULT_MAX_NUMBER
 export async function solveCaptcha(challengeUrl: string): Promise<string> {
     const response = await fetch(challengeUrl)
     if (!response.ok) {
-        throw new Error(`Failed to load captcha: ${response.statusText}`)
+        throw new Error(`Failed to load captcha: ${response.statusText || response.status}`)
     }
     const captcha = (await response.json()) as CaptchaChallenge
     const { algorithm, challenge, salt, signature } = captcha

@@ -30,6 +30,19 @@ async function readErrorType(response: Response): Promise<string | undefined> {
     }
 }
 
+function toAddressPayload(address: NonNullable<ClientInfo['address']>) {
+    const { city, zip, ...street } = address
+    return typeof city === 'string' ? { ...street, city: { name: city, zip } } : address
+}
+
+/**
+ * Maps the client data to the field names and the address format of the API.
+ * Forms that already pass the API format (`phoneNumber`, `city: { name, zip }`) keep working.
+ */
+function toClientPayload({ address, phone, ...client }: ClientInfo) {
+    return { phoneNumber: phone, ...client, address: address && toAddressPayload(address) }
+}
+
 /**
  * useBookAppointment - Submit a public booking request
  *
@@ -80,18 +93,21 @@ export function useBookAppointment(): UseBookAppointmentReturn {
                             eventRuleId: slot.eventRuleId,
                             eventCategoryId: slot.eventCategoryId,
                             locationSelection: locationSelection ?? slot.location,
-                            ...client,
+                            ...toClientPayload(client),
                             captcha
                         })
                     })
 
                 let response = await submit()
-                if (!response.ok && (await readErrorType(response)) === CAPTCHA_REQUIRED) {
+                let errorType = response.ok ? undefined : await readErrorType(response)
+                if (errorType === CAPTCHA_REQUIRED) {
                     response = await submit(await solveCaptcha(buildUrl('/captcha/challenge')))
+                    errorType = response.ok ? undefined : await readErrorType(response)
                 }
 
                 if (!response.ok) {
-                    throw new Error(`Booking failed: ${response.statusText}`)
+                    // HTTP/2 has no status text, so the error type is the only hint at the reason.
+                    throw new Error(`Booking failed: ${errorType ?? (response.statusText || response.status)}`)
                 }
 
                 setState({

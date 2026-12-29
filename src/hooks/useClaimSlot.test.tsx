@@ -218,6 +218,34 @@ describe('useClaimSlot', () => {
         expect(globalThis.fetch).toHaveBeenCalledTimes(1) // No additional calls
     })
 
+    it('should claim again when another category of the same slot is chosen', async () => {
+        const otherCategory = { ...mockSlot, eventCategoryId: mockSlot.eventCategoryId + 1 }
+        ;(globalThis.fetch as jest.Mock).mockImplementation(async (_url, { body }) => ({
+            ok: true,
+            json: async () => ({ isAvailable: true, requireAddress: JSON.parse(body).eventCategoryId === otherCategory.eventCategoryId })
+        }))
+        const { result } = renderHook(() => useClaimSlot(), { wrapper: createWrapper() })
+
+        await act(async () => {
+            await result.current.claim(mockSlot)
+        })
+        expect(result.current.isClaimed(otherCategory)).toBe(false)
+
+        await act(async () => {
+            await result.current.claim(otherCategory)
+        })
+
+        const calls = (globalThis.fetch as jest.Mock).mock.calls.map(([url, { body }]) => [url.split('/').pop(), JSON.parse(body).eventCategoryId])
+        expect(calls).toEqual([
+            ['claim', mockSlot.eventCategoryId],
+            ['unclaim', mockSlot.eventCategoryId],
+            ['claim', otherCategory.eventCategoryId]
+        ])
+        expect(result.current.claimedSlot).toEqual(otherCategory)
+        expect(result.current.claimResponse?.requireAddress).toBe(true)
+        expect(result.current.isClaimed(mockSlot)).toBe(false)
+    })
+
     it('should unclaim slot', async () => {
         ;(globalThis.fetch as jest.Mock).mockResolvedValue({
             ok: true,

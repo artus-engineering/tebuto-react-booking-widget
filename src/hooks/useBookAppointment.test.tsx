@@ -116,9 +116,46 @@ describe('useBookAppointment', () => {
             eventRuleId: mockSlot.eventRuleId,
             eventCategoryId: mockSlot.eventCategoryId,
             locationSelection: mockSlot.location,
-            ...mockClientInfo
+            firstName: mockClientInfo.firstName,
+            lastName: mockClientInfo.lastName,
+            email: mockClientInfo.email,
+            phoneNumber: mockClientInfo.phone
         })
+        expect(callBody.phone).toBeUndefined()
+        expect(callBody.address).toBeUndefined()
         expect(callBody.fingerprint).toBeDefined()
+    })
+
+    it.each([
+        ['flat address', { phone: '+49 30 123', address: { streetAndNumber: 'Musterstraße 1', additionalInformation: '2. OG', zip: '10115', city: 'Berlin' } }],
+        ['API format', { phoneNumber: '+49 30 123', address: { streetAndNumber: 'Musterstraße 1', additionalInformation: '2. OG', city: { name: 'Berlin', zip: '10115' } } }]
+    ])('should send phone number, address and birthdate in the format of the API (%s)', async (_name, details) => {
+        ;(globalThis.fetch as jest.Mock).mockResolvedValue({ ok: true, json: async () => ({}) })
+        const { result } = renderHook(() => useBookAppointment(), { wrapper: createWrapper() })
+
+        await act(async () => {
+            await result.current.book({ slot: mockSlot, client: { ...mockClientInfo, phone: undefined, birthdate: '1990-05-17', ...details } as ClientInfo })
+        })
+
+        expect(JSON.parse((globalThis.fetch as jest.Mock).mock.calls[0][1].body)).toMatchObject({
+            phoneNumber: '+49 30 123',
+            birthdate: '1990-05-17',
+            address: { streetAndNumber: 'Musterstraße 1', additionalInformation: '2. OG', city: { name: 'Berlin', zip: '10115' } }
+        })
+    })
+
+    it.each([
+        [{ statusText: '', status: 400, json: async () => ({ type: 'PhoneNumberRequired' }) }, 'PhoneNumberRequired'],
+        [{ statusText: '', status: 502 }, '502']
+    ])('should name the reason when the response has no status text', async (response, reason) => {
+        ;(globalThis.fetch as jest.Mock).mockResolvedValue({ ok: false, ...response })
+        const { result } = renderHook(() => useBookAppointment(), { wrapper: createWrapper() })
+
+        await act(async () => {
+            await result.current.book({ slot: mockSlot, client: mockClientInfo })
+        })
+
+        expect(result.current.error?.message).toBe(`Booking failed: ${reason}`)
     })
 
     it('should use custom location selection when provided', async () => {
@@ -273,7 +310,7 @@ describe('useBookAppointment', () => {
 
         const callBody = JSON.parse((globalThis.fetch as jest.Mock).mock.calls[0][1].body)
         expect(callBody.firstName).toBe('Max')
-        expect(callBody.phone).toBeUndefined()
+        expect(callBody.phoneNumber).toBeUndefined()
         expect(callBody.notes).toBeUndefined()
     })
 
@@ -334,7 +371,7 @@ describe('useBookAppointment', () => {
 
             const { success, error } = await book()
             expect(success).toBe(false)
-            expect(error?.message).toBe('Booking failed: Bad Request')
+            expect(error?.message).toBe('Booking failed: CaptchaRequired')
             expect(bodies()).toHaveLength(2)
         })
 

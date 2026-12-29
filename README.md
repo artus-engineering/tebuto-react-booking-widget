@@ -298,7 +298,7 @@ const {
 
 // Claim a slot
 const response = await claim(selectedSlot)
-// response: { isAvailable, requirePhoneNumber, requireAddress }
+// response: { isAvailable, requirePhoneNumber, requireAddress, requireBirthdate }
 ```
 
 #### useBookAppointment
@@ -322,15 +322,18 @@ const result = await book({
         firstName: 'Max',
         lastName: 'Mustermann',
         email: 'max@example.com',
-        phone: '+49123456789', // optional
-        notes: 'First appointment', // optional
-        termsAndConditionsConfirmed: true // the client accepted your terms in the form
+        phone: '+49123456789', // required if the claim response says requirePhoneNumber
+        address: { streetAndNumber: 'Musterstraße 1', zip: '10115', city: 'Berlin' }, // requireAddress
+        birthdate: '1990-05-17', // requireBirthdate
+        termsAndConditionsConfirmed: true // the client accepted the terms in the form
     },
     locationSelection: 'onsite' // 'virtual' | 'onsite' | 'not-fixed'
 })
 ```
 
-**Terms:** ask for the consent in your form and pass `termsAndConditionsConfirmed: true`. From 10 January 2027 the API rejects bookings without it.
+**Required details:** the claim response tells which details the practice requires. Without them the API rejects the booking.
+
+**Terms:** ask in your form for the consent to the [terms](https://tebuto.de/agb) and the [privacy policy](https://tebuto.de/datenschutzerklaerung) of Tebuto and pass `termsAndConditionsConfirmed: true`. Link the practice's own documents as well when `useTherapist().data.settings` contains `termsAndConditionsUrl` or `dataPrivacyAgreementUrl`. From 10 January 2027 the API rejects bookings without the consent.
 
 **Captcha:** when many bookings come from the same address, the API asks for a captcha. The hook solves it in the background and submits the booking again, so your form needs nothing extra. Solving needs a secure context (`https://` or `localhost`).
 
