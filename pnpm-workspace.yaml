@@ -17,3 +17,5 @@ overrides:
     glob: 14.0.6
     # GHSA-g3hv-75wg-m249, GHSA-3924-r96c-gp9w: minimatch 11.0.1+ / 11.0.10+ required. Remove when parents depend on patched minimatch.
     minimatch: 11.0.12
+    # GHSA-rfgr-cjwv-66j6: jest/istanbul still pulls semver <7.8.6. Remove when jest stack depends on semver >=7.8.6.
+    semver: 7.8.6
