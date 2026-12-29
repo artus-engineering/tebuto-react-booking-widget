@@ -46,8 +46,8 @@ function toClientPayload({ address, phone, ...client }: ClientInfo) {
 /**
  * useBookAppointment - Submit a public booking request
  *
- * Submits a booking request with client information. For public bookings,
- * the client will receive a confirmation email to verify the appointment.
+ * Submits a booking request with client information. Clients do not confirm it
+ * themselves: depending on its settings, the practice accepts it automatically or by hand.
  * When the API asks for a captcha, the hook solves it and submits the booking again.
  *
  * @example

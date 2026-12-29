@@ -1159,8 +1159,7 @@ function Confirmation({ slot, onReset }: Readonly<ConfirmationProps>) {
             >
                 Ihre Anfrage für <strong style={{ color: 'var(--booking-text)' }}>"{slot.title}"</strong> am{' '}
                 <strong style={{ color: 'var(--booking-text)' }}>{formatDateLong(slot.start)}</strong> um{' '}
-                <strong style={{ color: 'var(--booking-text)' }}>{slot.timeString} Uhr</strong> ist eingegangen. Bitte bestätigen Sie den Termin über den Link in der E-Mail, die
-                wir Ihnen gerade gesendet haben.
+                <strong style={{ color: 'var(--booking-text)' }}>{slot.timeString} Uhr</strong> ist eingegangen. Sobald die Praxis zugesagt hat, folgt eine Bestätigung.
             </p>
 
             <div style={{ display: 'flex', gap: 12, justifyContent: 'center', flexWrap: 'wrap' }}>

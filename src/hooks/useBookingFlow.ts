@@ -80,9 +80,9 @@ type UseBookingFlowReturn = {
  *     selectedDate,
  *     selectDate,
  *     selectedDateSlots,
+ *     selectedSlot,
  *     selectSlot,
  *     submitBooking,
- *     booking,
  *     reset
  *   } = useBookingFlow()
  *
@@ -114,7 +114,7 @@ type UseBookingFlowReturn = {
  *     case 'confirmation':
  *       return (
  *         <Confirmation
- *           booking={booking.booking}
+ *           slot={selectedSlot}
  *           onReset={reset}
  *         />
  *       )

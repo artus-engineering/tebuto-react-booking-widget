@@ -57,6 +57,7 @@ describe('CustomBookingExample', () => {
         fireEvent.click(screen.getByRole('button', { name: 'Termin verbindlich buchen' }))
 
         await screen.findByText('Terminanfrage eingegangen!')
+        expect(screen.getByText(/Sobald die Praxis zugesagt hat, folgt eine Bestätigung/)).toBeInTheDocument()
         const [, options] = (globalThis.fetch as jest.Mock).mock.calls.find(([url]) => url.endsWith('/book'))
         expect(JSON.parse(options.body)).toMatchObject({
             eventCategoryId: 2,
