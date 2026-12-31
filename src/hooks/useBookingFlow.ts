@@ -227,8 +227,9 @@ export function useBookingFlow(options: UseBookingFlowOptions = {}): UseBookingF
         setSelectedSlot(null)
         setSelectedLocation(null)
         booking.reset()
-        claim.unclaim()
-        slots.refetch()
+        // Both handle their own failures and never reject; the reset must not wait for them.
+        void claim.unclaim()
+        void slots.refetch()
     }, [booking, claim, slots])
 
     const goToStep = useCallback((newStep: BookingStep) => {
